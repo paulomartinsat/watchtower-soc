@@ -1,5 +1,4 @@
 #!/bin/sh
-# Credential stuffing against the lab gateway. The target is fixed: this only works inside the compose network.
 target=http://gateway
 echo "Site before the attack: $(curl -s -o /dev/null -w '%{http_code}' $target/)"
 i=1

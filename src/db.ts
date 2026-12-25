@@ -17,8 +17,6 @@ CREATE TABLE IF NOT EXISTS events (
 CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
 CREATE INDEX IF NOT EXISTS events_ip ON events (srcIp, ts);
 
--- One row per event that satisfied a rule condition. Holding window state here rather than
--- in memory means a restart does not blind the detector, and it doubles as alert evidence.
 CREATE TABLE IF NOT EXISTS rule_matches (
   ruleKey TEXT NOT NULL,
   groupKey TEXT NOT NULL,
@@ -47,7 +45,6 @@ CREATE TABLE IF NOT EXISTS alerts (
   closedAt INTEGER,
   grcReference TEXT
 );
--- Deduplication guarantee: at most one open alert per rule and attacker.
 CREATE UNIQUE INDEX IF NOT EXISTS alerts_open ON alerts (ruleId, groupKey) WHERE status <> 'closed';
 
 CREATE TABLE IF NOT EXISTS alert_events (

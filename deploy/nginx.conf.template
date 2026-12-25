@@ -13,13 +13,11 @@ server {
         proxy_pass_request_body off;
         proxy_set_header Content-Length "";
         proxy_set_header Authorization "Bearer ${FEED_TOKEN}";
-        # $remote_addr is the TCP peer. Never use X-Forwarded-For here unless a trusted
-        # proxy sets it: clients can write anything in that header and dodge the block.
+        # Don't use X-Forwarded-For here, clients can forge it.
         proxy_set_header X-Client-IP $remote_addr;
         proxy_connect_timeout 300ms;
         proxy_read_timeout 500ms;
-        # Fail open: if the SOC is down the site stays up. Losing one layer of defence
-        # is better than letting an attacker take the site down by taking down the SOC.
+        # Fail open: if the SOC is down, the site stays up.
         proxy_intercept_errors on;
         error_page 401 500 502 503 504 = @allow;
     }
@@ -30,7 +28,6 @@ server {
     }
 }
 
-# The dummy site being protected.
 server {
     listen 127.0.0.1:8081;
     access_log off;

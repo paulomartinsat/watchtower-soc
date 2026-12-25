@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { buildApp } from './app.ts'
 import { createUser } from './auth.ts'
-import { loadConfig, randomSecret } from './config.ts'
+import { loadConfig } from './config.ts'
 import { openDb } from './db.ts'
 import { loadRules } from './detection/rule.ts'
 import { Pipeline } from './pipeline.ts'
@@ -14,25 +15,27 @@ const blocks = new Blocks(db, config)
 const pipeline = new Pipeline(db, rules, blocks)
 pipeline.setMaxListeners(200)
 
-if (!db.prepare('SELECT 1 FROM users').get()) {
-  const password = config.ADMIN_PASSWORD ?? randomSecret()
+const hasUsers = db.prepare('SELECT 1 FROM users').get()
+if (!hasUsers) {
+  const password = config.ADMIN_PASSWORD ?? randomBytes(18).toString('base64url')
   await createUser(db, 'admin', password, 'admin')
-  console.log(
-    config.ADMIN_PASSWORD
-      ? 'Created user "admin" with ADMIN_PASSWORD.'
-      : `Created user "admin" with password: ${password}\nThis is shown only once.`,
-  )
+  if (config.ADMIN_PASSWORD) {
+    console.log('Created user "admin" with ADMIN_PASSWORD.')
+  } else {
+    console.log(`Created user "admin" with password: ${password}`)
+    console.log('This is shown only once.')
+  }
 }
 
-const app = await buildApp({ db, config, rules, pipeline, blocks }, { logger: true })
+const app = await buildApp({ db, config, rules, pipeline, blocks }, true)
 await app.listen({ port: config.PORT, host: config.HOST })
-console.log(
-  `Watchtower on http://localhost:${config.PORT} | ${rules.length} rules | response mode: ${config.RESPONSE_MODE}`,
-)
+console.log(`Watchtower running on http://localhost:${config.PORT} (${config.RESPONSE_MODE} mode)`)
 
-for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-  process.once(signal, () => {
-    app.server.closeAllConnections()
-    void app.close().then(() => db.close())
-  })
+async function shutdown() {
+  app.server.closeAllConnections()
+  await app.close()
+  db.close()
 }
+
+process.once('SIGINT', shutdown)
+process.once('SIGTERM', shutdown)

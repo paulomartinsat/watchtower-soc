@@ -1,7 +1,3 @@
-# A closed lab: nginx protects a dummy site, a shipper sends its logs to Watchtower,
-# and an optional attacker container shows detection and blocking from start to finish.
-#   docker compose up --build -d
-#   docker compose run --rm attacker
 name: watchtower
 x-tokens: &tokens
   INGEST_TOKEN: ${INGEST_TOKEN:-lab-ingest-token}
@@ -14,7 +10,7 @@ services:
       <<: *tokens
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-watchtower-lab}
       RESPONSE_MODE: enforce
-      NEVER_BLOCK: 172.30.0.1/32 # the Docker gateway, which is how your own browser appears
+      NEVER_BLOCK: 172.30.0.1/32 # Docker gateway (your browser)
     ports: ["127.0.0.1:${SOC_PORT:-4000}:4000"]
     volumes: ["soc-data:/data"]
     networks: [lab]
