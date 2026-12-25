@@ -1,10 +1,10 @@
 import { open, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { MAX_LINE_LENGTH } from './limits.ts'
 
 const CHUNK_SIZE = 256 * 1024
 const BATCH_SIZE = 500
-const MAX_LINE_LENGTH = 8192
 const NEW_LINE = 10
 
 const [source, file] = process.argv.slice(2)
