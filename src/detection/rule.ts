@@ -4,43 +4,30 @@ import { parse } from 'yaml'
 import { z } from 'zod'
 import type { NormalizedEvent } from '../types.ts'
 
-const UNITS = { s: 1_000, m: 60_000, h: 3_600_000 } as const
+const UNITS: Record<string, number> = { s: 1000, m: 60 * 1000, h: 60 * 60 * 1000 }
+
 const duration = z
   .string()
   .regex(/^\d+[smh]$/)
-  .transform((text) => Number(text.slice(0, -1)) * UNITS[text.slice(-1) as keyof typeof UNITS])
+  .transform((text) => parseInt(text) * UNITS[text.slice(-1)])
 
-const regex = z.string().transform((source, ctx) => {
-  try {
-    return new RegExp(source, 'i')
-  } catch {
-    ctx.addIssue({ code: 'custom', message: `invalid regex: ${source}` })
-    return z.NEVER
-  }
-})
-
-const scalar = z.union([z.string(), z.number()])
+const value = z.union([z.string(), z.number()])
 const condition = z.union([
-  scalar.transform((equals) => ({ equals })),
-  z.strictObject({ in: z.array(scalar).min(1) }),
-  z.strictObject({ regex }),
+  value,
+  z.strictObject({ in: z.array(value).min(1) }),
+  z.strictObject({ regex: z.string().transform((text) => new RegExp(text, 'i')) }),
 ])
-type Condition = z.output<typeof condition>
 
-const FIELDS = [
-  'source',
-  'action',
-  'outcome',
-  'user',
-  'method',
-  'path',
-  'status',
-  'userAgent',
-] as const
-const match = z
-  .partialRecord(z.enum(FIELDS), condition)
-  .refine((fields) => Object.keys(fields).length > 0, 'match needs at least one field')
-type Match = z.output<typeof match>
+const match = z.strictObject({
+  source: condition.optional(),
+  action: condition.optional(),
+  outcome: condition.optional(),
+  user: condition.optional(),
+  method: condition.optional(),
+  path: condition.optional(),
+  status: condition.optional(),
+  userAgent: condition.optional(),
+})
 
 const ruleSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -53,16 +40,13 @@ const ruleSchema = z.strictObject({
     name: z.string(),
   }),
   match,
-  /** Fire once this many matches from one IP fall inside the window. */
   threshold: z
     .strictObject({
       count: z.number().int().positive(),
       window: duration,
-      /** Count distinct values of this field instead of events. */
       distinct: z.enum(['user', 'path']).optional(),
     })
     .optional(),
-  /** Fire when a match follows at least `count` earlier events of another kind. */
   precededBy: z
     .strictObject({ match, count: z.number().int().positive(), window: duration })
     .optional(),
@@ -71,52 +55,59 @@ const ruleSchema = z.strictObject({
   playbook: z.array(z.string()).min(1),
 })
 
-export type Rule = z.output<typeof ruleSchema>
+export type Rule = z.infer<typeof ruleSchema>
+type Match = z.infer<typeof match>
+type Condition = z.infer<typeof condition>
 
 export function parseRule(yaml: string): Rule {
-  return ruleSchema.parse(parse(yaml))
+  const rule = ruleSchema.parse(parse(yaml))
+  if (Object.keys(rule.match).length === 0) {
+    throw new Error('match needs at least one field')
+  }
+  if (rule.precededBy && Object.keys(rule.precededBy.match).length === 0) {
+    throw new Error('precededBy.match needs at least one field')
+  }
+  return rule
 }
 
-/** Loading is strict: one broken rule stops start-up, because a silently skipped rule is a blind spot. */
 export function loadRules(directory: string): Rule[] {
-  const rules = readdirSync(directory)
-    .filter((file) => file.endsWith('.yml'))
-    .sort()
-    .map((file) => {
-      try {
-        return parseRule(readFileSync(join(directory, file), 'utf8'))
-      } catch (error) {
-        throw new Error(`Rule ${file} is invalid: ${(error as Error).message}`)
-      }
-    })
-  if (new Set(rules.map((rule) => rule.id)).size !== rules.length)
-    throw new Error('Duplicate rule id')
+  const files = readdirSync(directory).filter((file) => file.endsWith('.yml'))
+  const rules: Rule[] = []
+
+  for (const file of files.sort()) {
+    try {
+      const rule = parseRule(readFileSync(join(directory, file), 'utf8'))
+      if (rules.some((other) => other.id === rule.id)) throw new Error('duplicate id')
+      rules.push(rule)
+    } catch (error) {
+      throw new Error(`Rule ${file} is invalid: ${(error as Error).message}`)
+    }
+  }
   return rules
 }
 
 export function matches(fields: Match, event: NormalizedEvent): boolean {
-  return Object.entries(fields).every(([field, test]) => {
-    const value = event[field as keyof Match]
-    return (
-      value !== null &&
-      check(test as Condition, field === 'path' ? decodePath(String(value)) : value)
-    )
-  })
-}
-
-function check(test: Condition, value: string | number): boolean {
-  if ('equals' in test) return test.equals === value
-  if ('in' in test) return test.in.includes(value)
-  return test.regex.test(String(value))
-}
-
-/** Undo percent-encoding, twice, since double encoding is a common way around filters. */
-function decodePath(path: string): string {
-  let decoded = path.replaceAll('+', ' ')
-  for (let pass = 0; pass < 2; pass++) {
-    decoded = decoded.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
-      String.fromCharCode(parseInt(hex, 16)),
-    )
+  for (const [name, condition] of Object.entries(fields)) {
+    let value = event[name as keyof Match]
+    if (value === null) return false
+    if (name === 'path') value = decodePath(String(value))
+    if (!check(condition, value)) return false
   }
-  return decoded
+  return true
+}
+
+function check(condition: Condition, value: string | number): boolean {
+  if (typeof condition !== 'object') return condition === value
+  if ('in' in condition) return condition.in.includes(value)
+  return condition.regex.test(String(value))
+}
+
+function decodePath(path: string): string {
+  const once = decodePercent(path.replaceAll('+', ' '))
+  return decodePercent(once) // attackers encode twice to get past filters
+}
+
+// decodeURIComponent throws on malformed input, which is common in attack traffic.
+function decodePercent(text: string): string {
+  return text.replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
 }
