@@ -17,14 +17,18 @@ pipeline.setMaxListeners(200)
 if (!db.prepare('SELECT 1 FROM users').get()) {
   const password = config.ADMIN_PASSWORD ?? randomSecret()
   await createUser(db, 'admin', password, 'admin')
-  console.log(config.ADMIN_PASSWORD
-    ? 'Created user "admin" with ADMIN_PASSWORD.'
-    : `Created user "admin" with password: ${password}\nThis is shown only once.`)
+  console.log(
+    config.ADMIN_PASSWORD
+      ? 'Created user "admin" with ADMIN_PASSWORD.'
+      : `Created user "admin" with password: ${password}\nThis is shown only once.`,
+  )
 }
 
 const app = await buildApp({ db, config, rules, pipeline, blocks }, { logger: true })
 await app.listen({ port: config.PORT, host: config.HOST })
-console.log(`Watchtower on http://localhost:${config.PORT} | ${rules.length} rules | response mode: ${config.RESPONSE_MODE}`)
+console.log(
+  `Watchtower on http://localhost:${config.PORT} | ${rules.length} rules | response mode: ${config.RESPONSE_MODE}`,
+)
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {

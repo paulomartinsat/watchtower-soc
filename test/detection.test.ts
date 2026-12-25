@@ -39,8 +39,25 @@ const cases: Record<string, { source: Source; fires: [number, Line]; quiet: [num
   },
   'web-exploit-attempt': {
     source: 'nginx',
-    fires: [3, (i) => webLine(seconds(i), ATTACKER, 'GET', ['/?q=1%27%20OR%20%271%27=%271', '/?f=%252e%252e%252f%252e%252e%252fetc', '/?q=1+UNION+ALL+SELECT+1'][i]!, 400)],
-    quiet: [3, (i) => webLine(seconds(i), ATTACKER, 'GET', '/docs/select-a-union-representative', 200)],
+    fires: [
+      3,
+      (i) =>
+        webLine(
+          seconds(i),
+          ATTACKER,
+          'GET',
+          [
+            '/?q=1%27%20OR%20%271%27=%271',
+            '/?f=%252e%252e%252f%252e%252e%252fetc',
+            '/?q=1+UNION+ALL+SELECT+1',
+          ][i]!,
+          400,
+        ),
+    ],
+    quiet: [
+      3,
+      (i) => webLine(seconds(i), ATTACKER, 'GET', '/docs/select-a-union-representative', 200),
+    ],
   },
   'web-scanner-user-agent': {
     source: 'nginx',
@@ -55,13 +72,23 @@ const cases: Record<string, { source: Source; fires: [number, Line]; quiet: [num
 }
 
 test('every rule in rules/ has a detection case', () => {
-  assert.deepEqual(setup().rules.map((rule) => rule.id).sort(), Object.keys(cases).sort())
+  assert.deepEqual(
+    setup()
+      .rules.map((rule) => rule.id)
+      .sort(),
+    Object.keys(cases).sort(),
+  )
 })
 
 for (const [ruleId, { source, fires, quiet }] of Object.entries(cases)) {
   const run = ([count, line]: [number, Line]) => {
     const { pipeline, alerts } = setup()
-    pipeline.ingest(source, 'h', Array.from({ length: count }, (_, i) => line(i)), NOW)
+    pipeline.ingest(
+      source,
+      'h',
+      Array.from({ length: count }, (_, i) => line(i)),
+      NOW,
+    )
     return alerts().filter((alert) => alert.ruleId === ruleId)
   }
   test(`${ruleId}: fires on the attack`, () => assert.equal(run(fires).length, 1))
@@ -91,18 +118,27 @@ test('after closing, only a full set of new evidence raises the alert again', ()
 
 test('evidence shared by two alerts is counted once in the overview', () => {
   const { pipeline, db } = setup()
-  pipeline.ingest('nginx', 'h', Array.from({ length: 30 }, (_, i) => webLine(seconds(i), ATTACKER, 'GET', `/x${i}`, 404, 'gobuster/3.6')), NOW)
+  pipeline.ingest(
+    'nginx',
+    'h',
+    Array.from({ length: 30 }, (_, i) =>
+      webLine(seconds(i), ATTACKER, 'GET', `/x${i}`, 404, 'gobuster/3.6'),
+    ),
+    NOW,
+  )
   const [source] = overview(db, 24, NOW).topSources
   assert.deepEqual({ ...source }, { ip: ATTACKER, alerts: 2, events: 30 })
 })
 
 test('a rule with an unknown field is rejected', () => {
-  assert.throws(() => parseRule(`
+  assert.throws(() =>
+    parseRule(`
 id: x
 title: x
 description: x
 severity: low
 mitre: { tactic: x, technique: T1110, name: x }
 match: { sorce: sshd }
-playbook: [x]`))
+playbook: [x]`),
+  )
 })

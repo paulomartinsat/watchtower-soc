@@ -9,8 +9,15 @@ export const NOW = Date.UTC(2026, 5, 15, 12)
 export const ATTACKER = '203.0.113.7'
 
 export const config: Config = {
-  PORT: 0, HOST: '127.0.0.1', DATABASE_PATH: ':memory:', RESPONSE_MODE: 'enforce', NEVER_BLOCK: ['192.0.2.0/24'],
-  MAX_AUTO_BLOCKS_PER_HOUR: 3, INGEST_TOKEN: 'ingest-token-test', FEED_TOKEN: 'feed-token-test', COOKIE_SECURE: false,
+  PORT: 0,
+  HOST: '127.0.0.1',
+  DATABASE_PATH: ':memory:',
+  RESPONSE_MODE: 'enforce',
+  NEVER_BLOCK: ['192.0.2.0/24'],
+  MAX_AUTO_BLOCKS_PER_HOUR: 3,
+  INGEST_TOKEN: 'ingest-token-test',
+  FEED_TOKEN: 'feed-token-test',
+  COOKIE_SECURE: false,
 }
 
 export function setup(overrides: Partial<Config> = {}) {

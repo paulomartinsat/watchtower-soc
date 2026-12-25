@@ -1,12 +1,14 @@
 import type { NormalizedEvent } from '../types.ts'
 import { normalizeIp } from '../response/ip.ts'
 
-const LINE = /^(?<time>[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) (?<host>\S+) sshd(?:-session)?\[\d+\]: (?<message>.*)$/
+const LINE =
+  /^(?<time>[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT\S+) (?<host>\S+) sshd(?:-session)?\[\d+\]: (?<message>.*)$/
 
 // The username is chosen by the attacker and may itself contain "from 8.8.8.8 port 22". The
 // greedy (.*) forces the LAST "from <ip> port" to win, which is the part sshd wrote. A lazy
 // match here would let an attacker get any address they like blocked.
-const AUTH = /^(?<result>Failed|Accepted) \S+ for (?:invalid user )?(?<user>.*) from (?<ip>\S+) port \d+(?: ssh2)?(?:: .*)?$/
+const AUTH =
+  /^(?<result>Failed|Accepted) \S+ for (?:invalid user )?(?<user>.*) from (?<ip>\S+) port \d+(?: ssh2)?(?:: .*)?$/
 
 export function parseSshd(raw: string, now: number): NormalizedEvent | null {
   const line = LINE.exec(raw)?.groups
@@ -16,9 +18,18 @@ export function parseSshd(raw: string, now: number): NormalizedEvent | null {
   const ts = parseTime(line.time!, now)
   if (!srcIp || Number.isNaN(ts)) return null
   return {
-    ts, source: 'sshd', host: line.host!, action: 'login',
+    ts,
+    source: 'sshd',
+    host: line.host!,
+    action: 'login',
     outcome: auth.result === 'Accepted' ? 'success' : 'failure',
-    srcIp, user: auth.user!, method: null, path: null, status: null, userAgent: null, raw,
+    srcIp,
+    user: auth.user!,
+    method: null,
+    path: null,
+    status: null,
+    userAgent: null,
+    raw,
   }
 }
 

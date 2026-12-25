@@ -6,7 +6,14 @@ export function sshLine(ts: number, ip: string, user: string, ok: boolean): stri
   return `${new Date(ts).toISOString()} bastion-01 sshd[4242]: ${ok ? 'Accepted' : 'Failed'} password for ${user} from ${ip} port 51234 ssh2`
 }
 
-export function webLine(ts: number, ip: string, method: string, path: string, status: number, agent = 'Mozilla/5.0'): string {
+export function webLine(
+  ts: number,
+  ip: string,
+  method: string,
+  path: string,
+  status: number,
+  agent = 'Mozilla/5.0',
+): string {
   const date = new Date(ts)
   const day = `${pad(date.getUTCDate())}/${MONTHS[date.getUTCMonth()]}/${date.getUTCFullYear()}`
   const time = `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`

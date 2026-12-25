@@ -127,7 +127,15 @@ export function transaction<T>(db: Db, work: () => T): T {
   }
 }
 
-export function audit(db: Db, now: number, actor: string, action: string, target: string, detail?: string): void {
-  db.prepare('INSERT INTO audit_log (ts, actor, action, target, detail) VALUES (?, ?, ?, ?, ?)')
-    .run(now, actor, action, target, detail ?? null)
+export function audit(
+  db: Db,
+  now: number,
+  actor: string,
+  action: string,
+  target: string,
+  detail?: string,
+): void {
+  db.prepare(
+    'INSERT INTO audit_log (ts, actor, action, target, detail) VALUES (?, ?, ?, ?, ?)',
+  ).run(now, actor, action, target, detail ?? null)
 }

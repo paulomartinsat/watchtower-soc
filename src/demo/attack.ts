@@ -8,11 +8,14 @@ const ip = `203.0.113.${1 + Math.floor(Math.random() * 254)}`
 async function ship(source: string, line: string): Promise<void> {
   const response = await fetch(`${url}/api/ingest`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${process.env.INGEST_TOKEN}`, 'content-type': 'application/json' },
+    headers: {
+      authorization: `Bearer ${process.env.INGEST_TOKEN}`,
+      'content-type': 'application/json',
+    },
     body: JSON.stringify({ source, host: 'edge-01', lines: [line] }),
   })
   if (!response.ok) throw new Error(`Ingest answered ${response.status}`)
-  const { alerts } = await response.json() as { alerts: number }
+  const { alerts } = (await response.json()) as { alerts: number }
   console.log(`${alerts ? 'ALERT ' : '      '}${line}`)
 }
 

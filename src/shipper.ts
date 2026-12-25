@@ -38,7 +38,8 @@ console.log(`Shipping ${file} as ${source} to ${url}`)
 for (;;) {
   const info = await stat(file).catch(() => null)
   if (info) {
-    if ((inode !== undefined && info.ino !== inode) || info.size < position) { // rotated or truncated
+    if ((inode !== undefined && info.ino !== inode) || info.size < position) {
+      // rotated or truncated
       position = 0
       partial = Buffer.alloc(0)
     }
@@ -51,8 +52,14 @@ for (;;) {
       const data = Buffer.concat([partial, buffer.subarray(0, bytesRead)])
       const end = data.lastIndexOf(10) + 1
       partial = data.subarray(end)
-      const lines = data.subarray(0, end).toString('utf8').split('\n').filter(Boolean).map((line) => line.slice(0, 8192))
-      for (let index = 0; index < lines.length; index += 500) await send(lines.slice(index, index + 500))
+      const lines = data
+        .subarray(0, end)
+        .toString('utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => line.slice(0, 8192))
+      for (let index = 0; index < lines.length; index += 500)
+        await send(lines.slice(index, index + 500))
       if (bytesRead === CHUNK) continue
     }
   }

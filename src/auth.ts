@@ -3,11 +3,21 @@ import { promisify } from 'node:util'
 import type { Db } from './db.ts'
 import type { Role } from './types.ts'
 
-const derive = promisify<string, Buffer, number, { N: number; r: number; p: number; maxmem: number }, Buffer>(scrypt)
+const derive = promisify<
+  string,
+  Buffer,
+  number,
+  { N: number; r: number; p: number; maxmem: number },
+  Buffer
+>(scrypt)
 const COST = { N: 2 ** 16, r: 8, p: 1, maxmem: 128 * 1024 * 1024 }
 export const SESSION_TTL = 8 * 3_600_000
 
-export interface User { id: number; username: string; role: Role }
+export interface User {
+  id: number
+  username: string
+  role: Role
+}
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16)
@@ -16,19 +26,35 @@ export async function hashPassword(password: string): Promise<string> {
 
 async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const [salt = '', hash = ''] = stored.split(':')
-  return timingSafeEqual(await derive(password, Buffer.from(salt, 'hex'), 32, COST), Buffer.from(hash, 'hex'))
+  return timingSafeEqual(
+    await derive(password, Buffer.from(salt, 'hex'), 32, COST),
+    Buffer.from(hash, 'hex'),
+  )
 }
 
 const DUMMY_HASH = `${'0'.repeat(32)}:${'0'.repeat(64)}`
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex')
 
-export async function createUser(db: Db, username: string, password: string, role: Role): Promise<void> {
-  db.prepare('INSERT INTO users (username, passwordHash, role) VALUES (?, ?, ?)')
-    .run(username, await hashPassword(password), role)
+export async function createUser(
+  db: Db,
+  username: string,
+  password: string,
+  role: Role,
+): Promise<void> {
+  db.prepare('INSERT INTO users (username, passwordHash, role) VALUES (?, ?, ?)').run(
+    username,
+    await hashPassword(password),
+    role,
+  )
 }
 
 /** Returns a session token, or null. Unknown users cost the same time as wrong passwords. */
-export async function login(db: Db, username: string, password: string, now: number): Promise<string | null> {
+export async function login(
+  db: Db,
+  username: string,
+  password: string,
+  now: number,
+): Promise<string | null> {
   const row = db.prepare('SELECT id, passwordHash FROM users WHERE username = ?').get(username)
   const valid = await verifyPassword(password, row ? String(row.passwordHash) : DUMMY_HASH)
   if (!row || !valid) return null
@@ -41,8 +67,12 @@ export async function login(db: Db, username: string, password: string, now: num
 
 export function sessionUser(db: Db, token: string | undefined, now: number): User | null {
   if (!token) return null
-  const row = db.prepare(`SELECT users.id, username, role FROM sessions JOIN users ON users.id = userId
-    WHERE tokenHash = ? AND expiresAt > ?`).get(sha256(token), now)
+  const row = db
+    .prepare(
+      `SELECT users.id, username, role FROM sessions JOIN users ON users.id = userId
+    WHERE tokenHash = ? AND expiresAt > ?`,
+    )
+    .get(sha256(token), now)
   return row ? { id: Number(row.id), username: String(row.username), role: row.role as Role } : null
 }
 
@@ -51,6 +81,8 @@ export function logout(db: Db, token: string): void {
 }
 
 export function bearerMatches(header: string | undefined, expected: string): boolean {
-  const given = createHash('sha256').update(header ?? '').digest()
+  const given = createHash('sha256')
+    .update(header ?? '')
+    .digest()
   return timingSafeEqual(given, createHash('sha256').update(`Bearer ${expected}`).digest())
 }
