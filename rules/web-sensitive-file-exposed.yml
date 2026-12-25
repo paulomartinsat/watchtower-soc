@@ -1,0 +1,16 @@
+id: web-sensitive-file-exposed
+title: Sensitive file exposed
+description: The server answered 200 to a request for a file that should never be public.
+severity: critical
+mitre: { tactic: Credential Access, technique: T1552.001, name: Credentials In Files }
+match:
+  source: nginx
+  path: { regex: '^/(\.env|\.git/)' }
+  status: 200
+falsePositives:
+  - A single-page app that answers 200 for any path
+playbook:
+  - Request the file yourself to confirm that it is really exposed.
+  - Remove it from the public folder and deny dotfiles in nginx.
+  - Rotate every credential that was in the file.
+  - Search the logs for other addresses that downloaded it.
