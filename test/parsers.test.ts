@@ -81,3 +81,14 @@ test('an invalid never-block entry is an error, not a silent gap', () => {
   assert.throws(() => ipMatcher(['office']))
   assert.equal(ipMatcher(['10.0.0.0/8'])('10.1.2.3'), true)
 })
+
+test('nginx: a crafted username cannot hide the request', () => {
+  for (const user of ['a [b', '[', 'x [01/Jan/2020:00:00:00 +0000]']) {
+    const event = nginx(
+      `203.0.113.7 - ${user} [15/Jun/2026:11:59:00 +0000] "POST /login HTTP/1.1" 401 15 "-" "curl/8"`,
+    )
+    assert.equal(event?.user, user)
+    assert.equal(event?.status, 401)
+    assert.equal(event?.ts, Date.UTC(2026, 5, 15, 11, 59))
+  }
+})
