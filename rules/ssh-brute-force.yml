@@ -1,0 +1,14 @@
+id: ssh-brute-force
+title: SSH brute force
+description: One address fails SSH authentication repeatedly in a short period.
+severity: medium
+mitre: { tactic: Credential Access, technique: T1110.001, name: Password Guessing }
+match: { source: sshd, outcome: failure }
+threshold: { count: 6, window: 2m }
+response: { blockFor: 1h }
+falsePositives:
+  - A scheduled job or script using an expired credential
+playbook:
+  - Check whether any attempt from this address succeeded.
+  - Confirm the targeted accounts exist and enforce key-only login.
+  - Keep the block if the address is external and unknown.

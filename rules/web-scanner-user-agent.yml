@@ -1,0 +1,13 @@
+id: web-scanner-user-agent
+title: Known scanner user agent
+description: The client identifies itself as an offensive security tool.
+severity: low
+mitre: { tactic: Reconnaissance, technique: T1595.002, name: Vulnerability Scanning }
+match:
+  source: nginx
+  userAgent: { regex: '(sqlmap|nikto|nuclei|gobuster|feroxbuster|wpscan|masscan|zgrab)' }
+falsePositives:
+  - An internal vulnerability scan
+playbook:
+  - Confirm whether a scan was scheduled for this period.
+  - Correlate with other alerts from this address before acting.
