@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { buildApp } from '../src/app.ts'
 import { createUser } from '../src/auth.ts'
 import type { Config } from '../src/config.ts'
-import { sshLine } from '../src/demo/logs.ts'
+import { sshLine, webLine } from '../src/demo/logs.ts'
 import { ATTACKER, setup } from './helpers.ts'
 
 const PASSWORD = 'correct horse battery'
@@ -197,4 +197,27 @@ test('the audit log cannot be rewritten', async () => {
   await attack()
   assert.throws(() => db.exec(`UPDATE audit_log SET actor = 'nobody'`), /append-only/)
   assert.throws(() => db.exec('DELETE FROM audit_log'), /append-only/)
+})
+
+test('long log lines are still detected', async () => {
+  const { app } = await start()
+  const userAgents = ['A'.repeat(8200), '\\x22'.repeat(24_000)]
+
+  for (const [index, userAgent] of userAgents.entries()) {
+    const ip = `203.0.113.${index + 1}`
+    const lines: string[] = []
+    for (let i = 0; i < 10; i++) {
+      lines.push(webLine(Date.now(), ip, 'POST', '/login', 401, userAgent))
+    }
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/ingest',
+      headers: { authorization: 'Bearer ingest-token-test' },
+      payload: { source: 'nginx', host: 'h', lines },
+    })
+
+    assert.equal(response.statusCode, 200)
+    assert.equal(response.json().alerts, 1)
+  }
 })
