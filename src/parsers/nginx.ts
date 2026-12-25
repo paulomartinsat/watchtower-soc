@@ -1,8 +1,9 @@
 import { normalizeIp } from '../response/ip.ts'
 import type { NormalizedEvent } from '../types.ts'
 
+// The user can contain brackets, but not quotes, so only the real date is followed by ] and a quote.
 const LINE =
-  /^(?<ip>\S+) - (?<user>.*?) \[(?<time>[^\]]+)\] "(?<request>[^"]*)" (?<status>\d{3}) \d+ "[^"]*" "(?<agent>[^"]*)"$/
+  /^(?<ip>\S+) - (?<user>[^"]*) \[(?<time>[^\]]+)\] "(?<request>[^"]*)" (?<status>\d{3}) \d+ "[^"]*" "(?<agent>[^"]*)"$/
 const TIME = /^(\d\d)\/([A-Z][a-z]{2})\/(\d{4}):(\d\d:\d\d:\d\d) ([+-]\d{4})$/
 const REQUEST = /^([A-Z]+) (.*?)(?: HTTP\/[\d.]+)?$/
 
