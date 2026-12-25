@@ -10,7 +10,6 @@ import { ATTACKER, NOW, setup } from './helpers.ts'
 type Line = (index: number) => string
 const seconds = (index: number, step = 1) => NOW - 10 * 60_000 + index * step * 1000
 
-/** Every rule needs one sample that fires and one that must stay quiet. */
 const cases: Record<string, { source: Source; fires: [number, Line]; quiet: [number, Line] }> = {
   'ssh-brute-force': {
     source: 'sshd',
