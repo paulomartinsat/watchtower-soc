@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requireToken } from '../guards.ts'
+import { MAX_LINE_LENGTH } from '../limits.ts'
 import type { Services } from '../services.ts'
 
 const ingestBody = z.object({
   source: z.enum(['sshd', 'nginx']),
   host: z.string().min(1).max(255),
-  lines: z.array(z.string().max(8192)).min(1).max(1000),
+  lines: z.array(z.string().max(MAX_LINE_LENGTH)).min(1).max(1000),
 })
 
 export function machineRoutes(app: FastifyInstance, { config, pipeline, blocks }: Services) {
