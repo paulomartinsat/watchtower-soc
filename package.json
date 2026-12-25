@@ -1,0 +1,41 @@
+{
+  "name": "watchtower-soc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Small SOC platform: log ingestion, detection-as-code, alert triage and automated IP blocking",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "vite build web",
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts",
+    "dev:web": "vite web",
+    "demo": "npm run build && node src/demo/seed.ts && RESPONSE_MODE=enforce DATABASE_PATH=data/demo.db ADMIN_PASSWORD=watchtower-demo INGEST_TOKEN=demo-ingest-token FEED_TOKEN=demo-feed-token node src/server.ts",
+    "attack": "INGEST_TOKEN=${INGEST_TOKEN:-demo-ingest-token} node src/demo/attack.ts",
+    "ship": "node src/shipper.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "test": "node --test 'test/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.1",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
