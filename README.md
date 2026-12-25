@@ -1,8 +1,8 @@
 # Watchtower SOC
 
-A small security operations platform. It collects SSH and web logs, detects attacks with rules mapped to MITRE ATT&CK, gives analysts a place to investigate, and blocks attackers at the web gateway.
+A small SOC built with Node and TypeScript. It reads SSH and nginx logs, raises alerts from YAML rules mapped to MITRE ATT&CK, and can block the attacker's IP in nginx.
 
-![Overview with open alerts, events per hour and top attacking addresses](docs/images/overview.png)
+![Overview page](docs/images/overview.png)
 
 ## Try it
 
@@ -14,7 +14,7 @@ npm run demo      # http://localhost:4000, user "analyst", password "watchtower-
 npm run attack    # in a second terminal: watch an intrusion appear live
 ```
 
-With Docker, you can see a real block. An attacker container tries passwords against nginx until Watchtower cuts it off:
+With Docker you can see a real block. A container tries passwords against nginx until it gets cut off:
 
 ```sh
 docker compose up --build -d
@@ -51,19 +51,17 @@ flowchart LR
 
 Rules are [YAML files](rules) with a playbook and known false positives. Every rule must have one test where it fires and one where it stays quiet, or the test suite fails.
 
-![Alert page with evidence, playbook and response](docs/images/alert.png)
+![Alert page](docs/images/alert.png)
 
-## Design decisions
+## Notes on the design
 
-**Blocking is treated as dangerous.** A tool that blocks addresses can also cause an outage, so the default mode only records what it would do. In enforce mode, every block expires, protected addresses are never blocked, automatic blocks are capped per hour, and old logs cannot trigger one. If an analyst releases a block, the rule does not put it back.
+- The default mode is `monitor`, which only records what would be blocked. In `enforce` mode blocks expire, there is a never-block list and a limit per hour, and old logs don't block anyone.
+- If an analyst releases a block, the rule doesn't put it back.
+- Usernames in SSH logs are chosen by the attacker. `x from 8.8.8.8 port 22` is a valid one, so [the parser](src/parsers/sshd.ts) only trusts the last address in the line.
+- Repeated events update the open alert instead of creating new ones.
+- If Watchtower is down, nginx lets requests through. See the [threat model](docs/threat-model.md).
 
-**Logs are attacker input.** Someone can log in with the username `x from 8.8.8.8 port 22` to make a careless parser blame another address. [The parser](src/parsers/sshd.ts) and its tests cover this.
-
-**One attack is one alert.** Repeated events update the open alert. After it is closed, only new evidence can raise it again.
-
-**The gateway fails open.** If Watchtower is down, the site keeps working without this layer. The [threat model](docs/threat-model.md) explains why.
-
-**Few moving parts.** Node runs the TypeScript directly and SQLite stores the data. Detection windows live in the database, so a restart does not lose track of an attack in progress.
+The server runs TypeScript directly on Node, with no build step, and stores everything in SQLite. Routes are in `src/routes`, detection in `src/detection` and blocking in `src/response`.
 
 ## Works with Riskledger
 

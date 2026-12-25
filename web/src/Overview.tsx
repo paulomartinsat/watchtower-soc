@@ -1,134 +1,131 @@
 import { useState } from 'react'
 import { ActivityChart } from './ActivityChart.tsx'
-import { useApi, type Alert, type Overview as Data, type Severity } from './api.ts'
-import { AlertTable } from './Alerts.tsx'
-import { duration, Panel, SeverityBadge, Status } from './ui.tsx'
-
-const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low']
+import { AlertTable } from './AlertTable.tsx'
+import type { Alert, OverviewData } from './api.ts'
+import { formatDuration } from './format.ts'
+import { useApi } from './hooks.ts'
+import { ErrorMessage } from './ui.tsx'
 
 export function Overview() {
   const [hours, setHours] = useState(24)
-  const { data, error } = useApi<Data>(`/overview?hours=${hours}`)
-  const alerts = useApi<Alert[]>('/alerts?status=open')
-  const count = (severity: Severity) =>
-    data?.openAlerts.find((row) => row.severity === severity)?.count ?? 0
-  const open = data?.openAlerts.reduce((sum, row) => sum + row.count, 0) ?? 0
-  const topEvents = Math.max(1, ...(data?.topSources.map((row) => row.events) ?? []))
+  const { data, error } = useApi<OverviewData>(`/overview?hours=${hours}`)
+  const { data: alerts } = useApi<Alert[]>('/alerts?status=open')
 
   return (
     <>
-      <div className="title">
+      <div className="page-header">
         <h1>Overview</h1>
-        <div className="segmented" role="group" aria-label="Time range">
-          {[
-            [24, '24 hours'],
-            [72, '3 days'],
-            [168, '7 days'],
-          ].map(([value, text]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={hours === value}
-              onClick={() => setHours(Number(value))}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        <label className="inline">
+          Period
+          <select value={hours} onChange={(event) => setHours(Number(event.target.value))}>
+            <option value={24}>Last 24 hours</option>
+            <option value={72}>Last 3 days</option>
+            <option value={168}>Last 7 days</option>
+          </select>
+        </label>
       </div>
-      {!data ? (
-        <Status error={error} loading={!error} />
-      ) : (
+      <ErrorMessage text={error} />
+      {data && <Numbers data={data} />}
+
+      <h2>Open alerts</h2>
+      {alerts && <AlertTable alerts={alerts.slice(0, 8)} />}
+      {alerts && alerts.length > 8 && <a href="#/alerts">See all {alerts.length} alerts</a>}
+
+      {data && (
         <>
-          <div className="summary">
-            <a className="open-alerts" href="#/alerts">
-              <span className="label">Open alerts</span>
-              <strong>{open}</strong>
-              <span className="breakdown">
-                {SEVERITIES.map((severity) => (
-                  <span key={severity}>
-                    <SeverityBadge value={severity} /> <b>{count(severity)}</b>
-                  </span>
-                ))}
-              </span>
-            </a>
-            <dl>
-              <div>
-                <dt>Events collected</dt>
-                <dd>{data.events.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>Addresses blocked now</dt>
-                <dd>{data.activeBlocks}</dd>
-              </div>
-              <div>
-                <dt>Mean time to acknowledge</dt>
-                <dd>
-                  {data.meanTimeToAcknowledge === null
-                    ? 'No data'
-                    : duration(data.meanTimeToAcknowledge)}
-                </dd>
-              </div>
-              <div>
-                <dt>False positive rate</dt>
-                <dd>
-                  {data.falsePositiveRate === null
-                    ? 'No data'
-                    : `${Math.round(data.falsePositiveRate * 100)}%`}
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <Panel title="Events per hour">
-            <ActivityChart data={data.activity} />
-          </Panel>
-          <Panel title="Needs attention" action={<a href="#/alerts">All alerts</a>}>
-            {alerts.data?.length ? (
-              <AlertTable alerts={alerts.data.slice(0, 6)} />
-            ) : (
-              <Status error={alerts.error} loading={!alerts.data} empty="No open alerts." />
-            )}
-          </Panel>
-          <div className="columns">
-            <Panel title="Top attacking addresses">
-              {data.topSources.length ? (
-                <ul className="bars">
-                  {data.topSources.map((row) => (
-                    <li key={row.ip}>
-                      <a className="mono" href={`#/events?q=${encodeURIComponent(row.ip)}`}>
-                        {row.ip}
-                      </a>
-                      <span className="track">
-                        <span style={{ width: `${(row.events / topEvents) * 100}%` }} />
-                      </span>
-                      <span className="num">{row.events}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Status empty="No attacks detected in this period." />
-              )}
-              <p className="caption">Number of events linked to alerts</p>
-            </Panel>
-            <Panel title="Detections by rule" action={<a href="#/rules">Rules</a>}>
-              {data.byRule.length ? (
-                <table>
-                  <tbody>
-                    {data.byRule.map((row) => (
-                      <tr key={row.ruleId}>
-                        <td>{row.title}</td>
-                        <td className="num">{row.alerts}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <Status empty="No detections in this period." />
-              )}
-            </Panel>
+          <h2>Events per hour</h2>
+          <ActivityChart data={data.activity} />
+          <div className="two-columns">
+            <TopSources sources={data.topSources} />
+            <AlertsByRule rules={data.byRule} />
           </div>
         </>
       )}
     </>
+  )
+}
+
+function Numbers({ data }: { data: OverviewData }) {
+  let openAlerts = 0
+  for (const row of data.openAlerts) openAlerts += row.count
+
+  const { meanTimeToAcknowledge, falsePositiveRate } = data
+  return (
+    <dl className="numbers">
+      <div>
+        <dt>Open alerts</dt>
+        <dd>{openAlerts}</dd>
+      </div>
+      <div>
+        <dt>Blocked now</dt>
+        <dd>{data.activeBlocks}</dd>
+      </div>
+      <div>
+        <dt>Events</dt>
+        <dd>{data.events.toLocaleString()}</dd>
+      </div>
+      <div>
+        <dt>Time to acknowledge</dt>
+        <dd>{meanTimeToAcknowledge === null ? '-' : formatDuration(meanTimeToAcknowledge)}</dd>
+      </div>
+      <div>
+        <dt>False positives</dt>
+        <dd>{falsePositiveRate === null ? '-' : `${Math.round(falsePositiveRate * 100)}%`}</dd>
+      </div>
+    </dl>
+  )
+}
+
+function TopSources({ sources }: { sources: OverviewData['topSources'] }) {
+  return (
+    <section>
+      <h2>Top sources</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Address</th>
+            <th className="number">Alerts</th>
+            <th className="number">Events</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sources.map((source) => (
+            <tr key={source.ip}>
+              <td className="mono">
+                <a href={`#/events?q=${encodeURIComponent(source.ip)}`}>{source.ip}</a>
+              </td>
+              <td className="number">{source.alerts}</td>
+              <td className="number">{source.events}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {sources.length === 0 && <p>No alerts in this period.</p>}
+    </section>
+  )
+}
+
+function AlertsByRule({ rules }: { rules: OverviewData['byRule'] }) {
+  return (
+    <section>
+      <h2>Alerts by rule</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Rule</th>
+            <th className="number">Alerts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rules.map((rule) => (
+            <tr key={rule.ruleId}>
+              <td>{rule.title}</td>
+              <td className="number">{rule.alerts}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {rules.length === 0 && <p>No alerts in this period.</p>}
+    </section>
   )
 }

@@ -10,8 +10,8 @@ What could go wrong with Watchtower itself, and what is done about it. A SOC too
 | Forged events are sent to the ingest endpoint | A bearer token that is only valid for ingest, compared in constant time | `src/auth.ts` |
 | Hostile text in logs runs in the analyst's browser | React escapes output, and the content security policy forbids inline scripts | `src/app.ts` |
 | A stolen database gives access to accounts | Passwords use scrypt, and session tokens are stored only as hashes | `src/auth.ts` |
-| Password guessing against the console | Ten attempts per minute per address | `src/app.ts` |
-| Another site sends requests as the analyst | `SameSite=Strict` cookie | `src/app.ts` |
+| Password guessing against the console | Ten attempts per minute per address | `src/routes/session.ts` |
+| Another site sends requests as the analyst | `SameSite=Strict` cookie | `src/routes/session.ts` |
 | Someone hides what they did | Database triggers refuse changes to the audit log | `src/db.ts` |
 
 ## Accepted risks
