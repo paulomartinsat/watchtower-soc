@@ -1,7 +1,12 @@
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 
-const list = z.string().transform((text) => text.split(',').map((item) => item.trim()).filter(Boolean))
+const list = z.string().transform((text) =>
+  text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean),
+)
 const secret = z.string().min(12, 'must have at least 12 characters')
 
 const schema = z.object({

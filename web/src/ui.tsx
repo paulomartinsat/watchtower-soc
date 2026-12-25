@@ -2,7 +2,13 @@ import { useState, type ReactNode } from 'react'
 import type { Severity } from './api.ts'
 
 export const time = (ts: number): string =>
-  new Date(ts).toLocaleString(undefined, { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  new Date(ts).toLocaleString(undefined, {
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  })
 
 export function duration(ms: number): string {
   const minutes = Math.round(ms / 60_000)
@@ -20,7 +26,15 @@ export function SeverityBadge({ value }: { value: Severity }) {
     <span className={`severity ${value}`}>
       <svg width="14" height="12" aria-hidden="true">
         {[1, 2, 3, 4].map((step) => (
-          <rect key={step} x={(step - 1) * 4} y={12 - step * 3} width="2.5" height={step * 3} rx="0.5" className={step <= LEVEL[value] ? 'on' : 'off'} />
+          <rect
+            key={step}
+            x={(step - 1) * 4}
+            y={12 - step * 3}
+            width="2.5"
+            height={step * 3}
+            rx="0.5"
+            className={step <= LEVEL[value] ? 'on' : 'off'}
+          />
         ))}
       </svg>
       {value}
@@ -28,13 +42,47 @@ export function SeverityBadge({ value }: { value: Severity }) {
   )
 }
 
-export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return <section className="panel"><header><h2>{title}</h2>{action}</header>{children}</section>
+export function Panel({
+  title,
+  action,
+  children,
+}: {
+  title: string
+  action?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="panel">
+      <header>
+        <h2>{title}</h2>
+        {action}
+      </header>
+      {children}
+    </section>
+  )
 }
 
-export function Status({ error, loading, empty }: { error?: string; loading?: boolean; empty?: string }) {
-  if (error) return <p className="message error" role="alert">{error}</p>
-  if (loading) return <p className="message" role="status">Loading…</p>
+export function Status({
+  error,
+  loading,
+  empty,
+}: {
+  error?: string
+  loading?: boolean
+  empty?: string
+}) {
+  if (error)
+    return (
+      <p className="message error" role="alert">
+        {error}
+      </p>
+    )
+  if (loading)
+    return (
+      <p className="message" role="status">
+        Loading…
+      </p>
+    )
   return empty ? <p className="message">{empty}</p> : null
 }
 

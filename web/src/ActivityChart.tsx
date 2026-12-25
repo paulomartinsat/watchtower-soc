@@ -17,7 +17,9 @@ export function ActivityChart({ data }: { data: Overview['activity'] }) {
 
   useEffect(() => {
     if (!frame.current) return
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, entry!.contentRect.width)))
+    const observer = new ResizeObserver(([entry]) =>
+      setWidth(Math.max(280, entry!.contentRect.width)),
+    )
     observer.observe(frame.current)
     return () => observer.disconnect()
   }, [asTable])
@@ -28,53 +30,116 @@ export function ActivityChart({ data }: { data: Overview['activity'] }) {
   const bar = Math.max(1, Math.min(24, band - 2))
   const y = (value: number) => PAD.top + plot * (1 - value / max)
   const every = Math.ceil(data.length / Math.max(2, Math.floor(width / 90)))
-  const label = (ts: number) => new Date(ts).toLocaleString(undefined,
-    data.length > 24 ? { month: 'short', day: 'numeric', hour: '2-digit' } : { hour: '2-digit', minute: '2-digit' })
+  const label = (ts: number) =>
+    new Date(ts).toLocaleString(
+      undefined,
+      data.length > 24
+        ? { month: 'short', day: 'numeric', hour: '2-digit' }
+        : { hour: '2-digit', minute: '2-digit' },
+    )
   const point = active === undefined ? undefined : data[active]
 
   return (
     <div>
       <div className="legend">
-        <span><i className="key success" />Succeeded</span>
-        <span><i className="key failure" />Failed or denied</span>
-        <button type="button" className="link" onClick={() => setAsTable(!asTable)}>{asTable ? 'Show chart' : 'Show table'}</button>
+        <span>
+          <i className="key success" />
+          Succeeded
+        </span>
+        <span>
+          <i className="key failure" />
+          Failed or denied
+        </span>
+        <button type="button" className="link" onClick={() => setAsTable(!asTable)}>
+          {asTable ? 'Show chart' : 'Show table'}
+        </button>
       </div>
       {asTable ? (
         <div className="scroll">
           <table>
-            <thead><tr><th>Hour</th><th className="num">Succeeded</th><th className="num">Failed or denied</th></tr></thead>
-            <tbody>{data.map((row) => <tr key={row.ts}><td>{label(row.ts)}</td><td className="num">{row.success}</td><td className="num">{row.failure}</td></tr>)}</tbody>
+            <thead>
+              <tr>
+                <th>Hour</th>
+                <th className="num">Succeeded</th>
+                <th className="num">Failed or denied</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((row) => (
+                <tr key={row.ts}>
+                  <td>{label(row.ts)}</td>
+                  <td className="num">{row.success}</td>
+                  <td className="num">{row.failure}</td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       ) : (
         <div className="chart" ref={frame} onPointerLeave={() => setActive(undefined)}>
-          <svg width={width} height={HEIGHT} role="img" aria-label="Events per hour, split by outcome. Use Show table for the values.">
+          <svg
+            width={width}
+            height={HEIGHT}
+            role="img"
+            aria-label="Events per hour, split by outcome. Use Show table for the values."
+          >
             {[0, max / 2, max].map((tick) => (
               <g key={tick}>
-                <line className="grid" x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} />
-                <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end">{tick.toLocaleString()}</text>
+                <line
+                  className="grid"
+                  x1={PAD.left}
+                  x2={width - PAD.right}
+                  y1={y(tick)}
+                  y2={y(tick)}
+                />
+                <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end">
+                  {tick.toLocaleString()}
+                </text>
               </g>
             ))}
             {data.map((row, index) => {
               const x = PAD.left + index * band + (band - bar) / 2
               const gap = row.success && row.failure ? 2 : 0
-              const success = plot * row.success / max
-              const failure = Math.max(row.failure ? 1 : 0, plot * row.failure / max - gap)
+              const success = (plot * row.success) / max
+              const failure = Math.max(row.failure ? 1 : 0, (plot * row.failure) / max - gap)
               return (
                 <g key={row.ts} className={active === undefined || active === index ? '' : 'dim'}>
                   <path className="success" d={column(x, y(0), bar, success, row.failure === 0)} />
-                  <path className="failure" d={column(x, y(0) - success - gap, bar, failure, true)} />
-                  {index % every === 0 && <text x={x + bar / 2} y={HEIGHT - 6} textAnchor={index ? 'middle' : 'start'}>{label(row.ts)}</text>}
-                  <rect className="hit" x={PAD.left + index * band} y={0} width={band} height={HEIGHT} onPointerEnter={() => setActive(index)} />
+                  <path
+                    className="failure"
+                    d={column(x, y(0) - success - gap, bar, failure, true)}
+                  />
+                  {index % every === 0 && (
+                    <text x={x + bar / 2} y={HEIGHT - 6} textAnchor={index ? 'middle' : 'start'}>
+                      {label(row.ts)}
+                    </text>
+                  )}
+                  <rect
+                    className="hit"
+                    x={PAD.left + index * band}
+                    y={0}
+                    width={band}
+                    height={HEIGHT}
+                    onPointerEnter={() => setActive(index)}
+                  />
                 </g>
               )
             })}
           </svg>
           {point && (
-            <div className="tooltip" style={{ left: Math.min(width - 170, Math.max(0, PAD.left + active! * band - 60)) }}>
+            <div
+              className="tooltip"
+              style={{ left: Math.min(width - 170, Math.max(0, PAD.left + active! * band - 60)) }}
+            >
               <strong>{label(point.ts)}</strong>
-              <span><i className="key success" />{point.success.toLocaleString()} succeeded</span>
-              <span><i className="key failure" />{point.failure.toLocaleString()} failed or denied</span>
+              <span>
+                <i className="key success" />
+                {point.success.toLocaleString()} succeeded
+              </span>
+              <span>
+                <i className="key failure" />
+                {point.failure.toLocaleString()} failed or denied
+              </span>
             </div>
           )}
         </div>

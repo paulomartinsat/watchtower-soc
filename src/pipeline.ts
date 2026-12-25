@@ -36,13 +36,26 @@ export class Pipeline extends EventEmitter<{ change: [] }> {
           continue
         }
         totals.accepted++
-        for (const detection of detect(this.#db, this.#rules, { ...event, id: this.#store(event) }, now)) {
+        for (const detection of detect(
+          this.#db,
+          this.#rules,
+          { ...event, id: this.#store(event) },
+          now,
+        )) {
           if (detection.isNew) totals.alerts++
           if (!detection.rule.response) continue
-          this.#blocks.automatic({
-            ip: event.srcIp, reason: detection.rule.title, ttl: detection.rule.response.blockFor,
-            actor: 'system', alertId: detection.alertId,
-          }, event.ts, now, !detection.isNew)
+          this.#blocks.automatic(
+            {
+              ip: event.srcIp,
+              reason: detection.rule.title,
+              ttl: detection.rule.response.blockFor,
+              actor: 'system',
+              alertId: detection.alertId,
+            },
+            event.ts,
+            now,
+            !detection.isNew,
+          )
         }
       }
       return totals
@@ -52,10 +65,27 @@ export class Pipeline extends EventEmitter<{ change: [] }> {
   }
 
   #store(event: NormalizedEvent): number {
-    return Number(this.#db.prepare(`INSERT INTO events
+    return Number(
+      this.#db
+        .prepare(
+          `INSERT INTO events
       (ts, source, host, action, outcome, srcIp, user, method, path, status, userAgent, raw)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(event.ts, event.source, event.host, event.action, event.outcome, event.srcIp, event.user,
-        event.method, event.path, event.status, event.userAgent, event.raw).lastInsertRowid)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          event.ts,
+          event.source,
+          event.host,
+          event.action,
+          event.outcome,
+          event.srcIp,
+          event.user,
+          event.method,
+          event.path,
+          event.status,
+          event.userAgent,
+          event.raw,
+        ).lastInsertRowid,
+    )
   }
 }

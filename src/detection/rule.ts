@@ -5,8 +5,10 @@ import { z } from 'zod'
 import type { NormalizedEvent } from '../types.ts'
 
 const UNITS = { s: 1_000, m: 60_000, h: 3_600_000 } as const
-const duration = z.string().regex(/^\d+[smh]$/).transform((text) =>
-  Number(text.slice(0, -1)) * UNITS[text.slice(-1) as keyof typeof UNITS])
+const duration = z
+  .string()
+  .regex(/^\d+[smh]$/)
+  .transform((text) => Number(text.slice(0, -1)) * UNITS[text.slice(-1) as keyof typeof UNITS])
 
 const regex = z.string().transform((source, ctx) => {
   try {
@@ -25,8 +27,18 @@ const condition = z.union([
 ])
 type Condition = z.output<typeof condition>
 
-const FIELDS = ['source', 'action', 'outcome', 'user', 'method', 'path', 'status', 'userAgent'] as const
-const match = z.partialRecord(z.enum(FIELDS), condition)
+const FIELDS = [
+  'source',
+  'action',
+  'outcome',
+  'user',
+  'method',
+  'path',
+  'status',
+  'userAgent',
+] as const
+const match = z
+  .partialRecord(z.enum(FIELDS), condition)
   .refine((fields) => Object.keys(fields).length > 0, 'match needs at least one field')
 type Match = z.output<typeof match>
 
@@ -42,14 +54,18 @@ const ruleSchema = z.strictObject({
   }),
   match,
   /** Fire once this many matches from one IP fall inside the window. */
-  threshold: z.strictObject({
-    count: z.number().int().positive(),
-    window: duration,
-    /** Count distinct values of this field instead of events. */
-    distinct: z.enum(['user', 'path']).optional(),
-  }).optional(),
+  threshold: z
+    .strictObject({
+      count: z.number().int().positive(),
+      window: duration,
+      /** Count distinct values of this field instead of events. */
+      distinct: z.enum(['user', 'path']).optional(),
+    })
+    .optional(),
   /** Fire when a match follows at least `count` earlier events of another kind. */
-  precededBy: z.strictObject({ match, count: z.number().int().positive(), window: duration }).optional(),
+  precededBy: z
+    .strictObject({ match, count: z.number().int().positive(), window: duration })
+    .optional(),
   response: z.strictObject({ blockFor: duration }).optional(),
   falsePositives: z.array(z.string()).default([]),
   playbook: z.array(z.string()).min(1),
@@ -63,21 +79,28 @@ export function parseRule(yaml: string): Rule {
 
 /** Loading is strict: one broken rule stops start-up, because a silently skipped rule is a blind spot. */
 export function loadRules(directory: string): Rule[] {
-  const rules = readdirSync(directory).filter((file) => file.endsWith('.yml')).sort().map((file) => {
-    try {
-      return parseRule(readFileSync(join(directory, file), 'utf8'))
-    } catch (error) {
-      throw new Error(`Rule ${file} is invalid: ${(error as Error).message}`)
-    }
-  })
-  if (new Set(rules.map((rule) => rule.id)).size !== rules.length) throw new Error('Duplicate rule id')
+  const rules = readdirSync(directory)
+    .filter((file) => file.endsWith('.yml'))
+    .sort()
+    .map((file) => {
+      try {
+        return parseRule(readFileSync(join(directory, file), 'utf8'))
+      } catch (error) {
+        throw new Error(`Rule ${file} is invalid: ${(error as Error).message}`)
+      }
+    })
+  if (new Set(rules.map((rule) => rule.id)).size !== rules.length)
+    throw new Error('Duplicate rule id')
   return rules
 }
 
 export function matches(fields: Match, event: NormalizedEvent): boolean {
   return Object.entries(fields).every(([field, test]) => {
     const value = event[field as keyof Match]
-    return value !== null && check(test as Condition, field === 'path' ? decodePath(String(value)) : value)
+    return (
+      value !== null &&
+      check(test as Condition, field === 'path' ? decodePath(String(value)) : value)
+    )
   })
 }
 
@@ -91,7 +114,9 @@ function check(test: Condition, value: string | number): boolean {
 function decodePath(path: string): string {
   let decoded = path.replaceAll('+', ' ')
   for (let pass = 0; pass < 2; pass++) {
-    decoded = decoded.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    decoded = decoded.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    )
   }
   return decoded
 }

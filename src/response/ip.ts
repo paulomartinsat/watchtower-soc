@@ -21,7 +21,8 @@ export function ipMatcher(entries: string[]): (ip: string) => boolean {
     const version = isIP(address)
     const max = version === 4 ? 32 : 128
     const bits = prefix === undefined ? max : /^\d+$/.test(prefix) ? Number(prefix) : NaN
-    if (!version || !(bits >= 0 && bits <= max)) throw new Error(`Invalid IP or CIDR range: "${entry}"`)
+    if (!version || !(bits >= 0 && bits <= max))
+      throw new Error(`Invalid IP or CIDR range: "${entry}"`)
     list.addSubnet(address, bits, version === 4 ? 'ipv4' : 'ipv6')
   }
   return (ip) => list.check(ip, isIP(ip) === 6 ? 'ipv6' : 'ipv4')
