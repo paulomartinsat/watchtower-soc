@@ -1,0 +1,13 @@
+id: web-content-discovery
+title: Web content discovery
+description: One address requests many different missing paths, which is typical of wordlist scanning.
+severity: medium
+mitre: { tactic: Reconnaissance, technique: T1595.003, name: Wordlist Scanning }
+match: { source: nginx, status: 404 }
+threshold: { count: 20, window: 1m, distinct: path }
+response: { blockFor: 30m }
+falsePositives:
+  - A search engine crawling old links after a site migration
+playbook:
+  - Review which paths returned something other than 404.
+  - Remove any exposed backup, admin or configuration file.

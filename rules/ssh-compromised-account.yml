@@ -1,0 +1,18 @@
+id: ssh-compromised-account
+title: SSH login after repeated failures
+description: A successful login follows several failures from the same address, so a guess may have worked.
+severity: critical
+mitre: { tactic: Initial Access, technique: T1078, name: Valid Accounts }
+match: { source: sshd, outcome: success }
+precededBy:
+  match: { source: sshd, outcome: failure }
+  count: 5
+  window: 15m
+response: { blockFor: 24h }
+falsePositives:
+  - A person who forgot their password and then remembered it
+playbook:
+  - Contact the account owner through a separate channel.
+  - Terminate the session and rotate the credential.
+  - Review commands, new keys and scheduled jobs created since the login.
+  - Escalate as an incident if the owner does not recognise the login.
