@@ -1,0 +1,50 @@
+# A closed lab: nginx protects a dummy site, a shipper sends its logs to Watchtower,
+# and an optional attacker container shows detection and blocking from start to finish.
+#   docker compose up --build -d
+#   docker compose run --rm attacker
+name: watchtower
+x-tokens: &tokens
+  INGEST_TOKEN: ${INGEST_TOKEN:-lab-ingest-token}
+  FEED_TOKEN: ${FEED_TOKEN:-lab-feed-token}
+
+services:
+  soc:
+    build: .
+    environment:
+      <<: *tokens
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-watchtower-lab}
+      RESPONSE_MODE: enforce
+      NEVER_BLOCK: 172.30.0.1/32 # the Docker gateway, which is how your own browser appears
+    ports: ["127.0.0.1:${SOC_PORT:-4000}:4000"]
+    volumes: ["soc-data:/data"]
+    networks: [lab]
+
+  gateway:
+    image: nginx:1.29-alpine
+    environment: { <<: *tokens }
+    volumes:
+      - ./deploy/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - logs:/var/log/watchtower
+    ports: ["127.0.0.1:${SITE_PORT:-8088}:80"]
+    depends_on: { soc: { condition: service_healthy } }
+    networks: [lab]
+
+  shipper:
+    build: .
+    command: ["node", "src/shipper.ts", "nginx", "/logs/access.log"]
+    environment: { <<: *tokens, WATCHTOWER_URL: http://soc:4000, LOG_HOST: gateway }
+    volumes: ["logs:/logs:ro"]
+    healthcheck: { disable: true }
+    depends_on: { soc: { condition: service_healthy } }
+    networks: [lab]
+
+  attacker:
+    image: curlimages/curl:8.17.0
+    profiles: [attack]
+    volumes: ["./deploy/attack.sh:/attack.sh:ro"]
+    entrypoint: ["sh", "/attack.sh"]
+    networks: { lab: { ipv4_address: 172.30.0.66 } }
+
+networks:
+  lab: { ipam: { config: [{ subnet: 172.30.0.0/24 }] } }
+volumes: { soc-data: {}, logs: {} }
