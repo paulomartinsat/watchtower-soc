@@ -47,6 +47,11 @@ const cases: Record<string, { source: Source; fires: [number, Line]; quiet: [num
     fires: [1, (i) => webLine(seconds(i), ATTACKER, 'GET', '/', 200, 'sqlmap/1.8')],
     quiet: [1, (i) => webLine(seconds(i), ATTACKER, 'GET', '/', 200)],
   },
+  'web-sensitive-file-exposed': {
+    source: 'nginx',
+    fires: [1, (i) => webLine(seconds(i), ATTACKER, 'GET', '/.env', 200)],
+    quiet: [1, (i) => webLine(seconds(i), ATTACKER, 'GET', '/.env', 404)],
+  },
 }
 
 test('every rule in rules/ has a detection case', () => {

@@ -47,6 +47,7 @@ flowchart LR
 | Web content discovery | T1595.003 | 30 minutes |
 | Web exploit attempt | T1190 | 6 hours |
 | Known scanner user agent | T1595.002 | none |
+| Sensitive file exposed | T1552.001 | none |
 
 Rules are [YAML files](rules) with a playbook and known false positives. Every rule must have one test where it fires and one where it stays quiet, or the test suite fails.
 
